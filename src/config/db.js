@@ -33,6 +33,7 @@ async function ensureBannerColumns() {
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `instagram_link` VARCHAR(512) NULL",
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `youtube_link` VARCHAR(512) NULL",
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `facebook_link` VARCHAR(512) NULL",
+      "ALTER TABLE `user_episode_unlocks` ADD COLUMN IF NOT EXISTS `unlock_type` VARCHAR(50) DEFAULT 'coins'",
       `CREATE TABLE IF NOT EXISTS \`review_replies\` (
         \`id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         \`review_id\` BIGINT UNSIGNED NOT NULL,

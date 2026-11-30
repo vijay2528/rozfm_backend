@@ -631,18 +631,31 @@ class EpisodeController {
         return ApiResponse.success(res, { is_unlocked: true }, 'Episode is already unlocked.');
       }
 
+      const rawUnlockType = String(
+        req.body?.unlock_type ||
+        req.body?.type ||
+        req.query?.unlock_type ||
+        req.query?.type ||
+        ''
+      ).trim().toLowerCase();
+
+      const isAdUnlock = rawUnlockType === 'ad' || rawUnlockType === 'add' || rawUnlockType === 'rewarded' || rawUnlockType === 'rewarded_ad';
+
       const coinCost = Number(episode.coins || 0);
+      const coinsDeducted = isAdUnlock ? 0 : coinCost;
 
-      // Check user wallet balance
-      const [userRows] = await pool.query('SELECT wallet_balance FROM users WHERE id = ? LIMIT 1', [userId]);
-      const currentBalance = Number(userRows[0].wallet_balance || 0);
+      // Only verify user wallet balance if unlocking with coins
+      if (!isAdUnlock && coinsDeducted > 0) {
+        const [userRows] = await pool.query('SELECT wallet_balance FROM users WHERE id = ? LIMIT 1', [userId]);
+        const currentBalance = Number(userRows[0]?.wallet_balance || 0);
 
-      if (currentBalance < coinCost) {
-        return ApiResponse.error(
-          res,
-          `Insufficient coins. Required: ${coinCost}, Available: ${currentBalance}`,
-          422
-        );
+        if (currentBalance < coinsDeducted) {
+          return ApiResponse.error(
+            res,
+            `Insufficient coins. Required: ${coinsDeducted}, Available: ${currentBalance}`,
+            422
+          );
+        }
       }
 
       // Execute unlock in transaction
@@ -650,67 +663,80 @@ class EpisodeController {
       try {
         await connection.beginTransaction();
 
-        // Deduct coins
-        await connection.query(
-          'UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?',
-          [coinCost, userId]
-        );
+        // Deduct coins only when coinsDeducted > 0 (not for ad unlock)
+        if (coinsDeducted > 0) {
+          await connection.query(
+            'UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?',
+            [coinsDeducted, userId]
+          );
+        }
 
         // Record unlock
-        await connection.query(
-          'INSERT INTO user_episode_unlocks (user_id, episode_id, coins_spent) VALUES (?, ?, ?)',
-          [userId, episodeId, coinCost]
-        );
-
-        // Record coin transaction — debit entry for episode unlock
-        await connection.query(
-          `INSERT INTO coin_transactions
-           (user_id, type, coins, plan_id, coin_pack_id, amount, transaction_type, payment_status, description, reference_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [userId, 'spend', coinCost, null, null, 0.00, 'debit', 'paid', `Unlocked Episode #${episode.position}: ${episode.title}`, String(episodeId)]
-        );
-
-        // Fetch parent story to identify writer
-        const [storyRows] = await connection.query('SELECT user_id, title FROM stories WHERE id = ? LIMIT 1', [episode.story_id]);
-        if (storyRows.length > 0 && storyRows[0].user_id) {
-          const writerId = storyRows[0].user_id;
-
-          // Fetch system settings for revenue share % and coin conversion rate
-          const [settingRows] = await connection.query(
-            "SELECT `key`, `value` FROM settings WHERE `key` IN ('writer_revenue_share_percentage', 'coins_per_rupee')"
-          );
-
-          let sharePct = 70.0;
-          let coinsPerRupee = 10.0;
-
-          settingRows.forEach((s) => {
-            if (s.key === 'writer_revenue_share_percentage' && s.value) {
-              const val = parseFloat(s.value);
-              if (!isNaN(val) && val >= 0) sharePct = val;
-            }
-            if (s.key === 'coins_per_rupee' && s.value) {
-              const val = parseFloat(s.value);
-              if (!isNaN(val) && val > 0) coinsPerRupee = val;
-            }
-          });
-
-          // Calculate Writer share coins and INR rupee amount
-          const writerCoins = parseFloat(((coinCost * sharePct) / 100).toFixed(2));
-          const rupeeAmount = parseFloat((writerCoins / coinsPerRupee).toFixed(2));
-
-          // Record writer earnings
+        try {
           await connection.query(
-            `INSERT INTO writer_earnings (user_id, story_id, episode_id, amount, coins, source_type, description)
-             VALUES (?, ?, ?, ?, ?, 'episode_unlock', ?)`,
-            [
-              writerId,
-              episode.story_id,
-              episodeId,
-              rupeeAmount,
-              writerCoins,
-              `Unlocked Ep #${episode.position}: ${episode.title} (${sharePct}% share of ${coinCost} coins)`
-            ]
+            'INSERT INTO user_episode_unlocks (user_id, episode_id, coins_spent, unlock_type) VALUES (?, ?, ?, ?)',
+            [userId, episodeId, coinsDeducted, isAdUnlock ? 'ad' : 'coins']
           );
+        } catch (_) {
+          await connection.query(
+            'INSERT INTO user_episode_unlocks (user_id, episode_id, coins_spent) VALUES (?, ?, ?)',
+            [userId, episodeId, coinsDeducted]
+          );
+        }
+
+        // Record coin transaction entry only for coin-based unlocks (not for ad unlock)
+        if (!isAdUnlock && coinsDeducted > 0) {
+          await connection.query(
+            `INSERT INTO coin_transactions
+             (user_id, type, coins, plan_id, coin_pack_id, amount, transaction_type, payment_status, description, reference_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [userId, 'spend', coinsDeducted, null, null, 0.00, 'debit', 'paid', `Unlocked Episode #${episode.position}: ${episode.title}`, String(episodeId)]
+          );
+        }
+
+        // Fetch parent story to identify writer (for coin-based unlock earnings)
+        if (!isAdUnlock && coinsDeducted > 0) {
+          const [storyRows] = await connection.query('SELECT user_id, title FROM stories WHERE id = ? LIMIT 1', [episode.story_id]);
+          if (storyRows.length > 0 && storyRows[0].user_id) {
+            const writerId = storyRows[0].user_id;
+
+            // Fetch system settings for revenue share % and coin conversion rate
+            const [settingRows] = await connection.query(
+              "SELECT `key`, `value` FROM settings WHERE `key` IN ('writer_revenue_share_percentage', 'coins_per_rupee')"
+            );
+
+            let sharePct = 70.0;
+            let coinsPerRupee = 10.0;
+
+            settingRows.forEach((s) => {
+              if (s.key === 'writer_revenue_share_percentage' && s.value) {
+                const val = parseFloat(s.value);
+                if (!isNaN(val) && val >= 0) sharePct = val;
+              }
+              if (s.key === 'coins_per_rupee' && s.value) {
+                const val = parseFloat(s.value);
+                if (!isNaN(val) && val > 0) coinsPerRupee = val;
+              }
+            });
+
+            // Calculate Writer share coins and INR rupee amount
+            const writerCoins = parseFloat(((coinsDeducted * sharePct) / 100).toFixed(2));
+            const rupeeAmount = parseFloat((writerCoins / coinsPerRupee).toFixed(2));
+
+            // Record writer earnings
+            await connection.query(
+              `INSERT INTO writer_earnings (user_id, story_id, episode_id, amount, coins, source_type, description)
+               VALUES (?, ?, ?, ?, ?, 'episode_unlock', ?)`,
+              [
+                writerId,
+                episode.story_id,
+                episodeId,
+                rupeeAmount,
+                writerCoins,
+                `Unlocked Ep #${episode.position}: ${episode.title} (${sharePct}% share of ${coinsDeducted} coins)`
+              ]
+            );
+          }
         }
 
         await connection.commit();
@@ -722,7 +748,15 @@ class EpisodeController {
       }
 
       const result = toEpisodeFieldsArray(episode, null, true);
-      return ApiResponse.success(res, { episode: result, is_unlocked: true }, 'Episode unlocked successfully.');
+      const msg = isAdUnlock
+        ? 'Episode unlocked successfully via Ad.'
+        : 'Episode unlocked successfully.';
+      return ApiResponse.success(res, {
+        episode: result,
+        is_unlocked: true,
+        unlock_type: isAdUnlock ? 'ad' : 'coins',
+        coins_spent: coinsDeducted,
+      }, msg);
     } catch (error) {
       console.error('Unlock Episode Error:', error);
       return ApiResponse.error(res, 'Failed to unlock episode.', 500);
