@@ -91,7 +91,7 @@ class UserController {
         const now = new Date();
         const isExpired = expiresAtDate && expiresAtDate < now;
         const daysRemaining = expiresAtDate ? Math.max(0, Math.ceil((expiresAtDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))) : 0;
-        
+
         const isVip = (u.subscription_type === 'vip' || u.subscription_type === 'premium') && !isExpired;
         const isManual = Boolean(u.sub_is_manual || u.sub_assigned_by === 'admin');
 
@@ -161,11 +161,11 @@ class UserController {
    * GET /api/v1/admin/users/:id
    * Get complete master profile of a user (including all section data)
    */
-    /**
-   * GET /api/v1/admin/users/export
-   * GET /api/v1/admin/users/export-csv
-   * Export all users to CSV or JSON format with optional search, role, status filters
-   */
+  /**
+ * GET /api/v1/admin/users/export
+ * GET /api/v1/admin/users/export-csv
+ * Export all users to CSV or JSON format with optional search, role, status filters
+ */
   static async exportUsers(req, res) {
     try {
       const { search, role, is_blocked, status, format = 'csv' } = req.query;
@@ -266,7 +266,7 @@ class UserController {
     }
   }
 
-static async show(req, res) {
+  static async show(req, res) {
     try {
       const userId = req.params.id;
 
@@ -333,7 +333,7 @@ static async show(req, res) {
 
       // 4. Premium Status
       const [subscriptions] = await pool.query(
-        `SELECT s.id, s.status, s.starts_at, s.expires_at, p.name as plan_name, p.badge_text
+        `SELECT s.id, s.status, s.starts_at, s.expires_at, p.name as plan_name
          FROM subscriptions s
          LEFT JOIN purchase_plans p ON s.plan_id = p.id
          WHERE s.user_id = ? ORDER BY s.created_at DESC LIMIT 1`,
@@ -518,7 +518,7 @@ static async show(req, res) {
       }
 
       const [subscriptions] = await pool.query(
-        `SELECT s.id, s.status, s.starts_at, s.expires_at, s.is_manual, s.assigned_by, s.notes, p.name as plan_name, p.badge_text, p.id as plan_id
+        `SELECT s.id, s.status, s.starts_at, s.expires_at, s.is_manual, s.assigned_by, s.notes, p.name as plan_name, p.id as plan_id
          FROM subscriptions s
          LEFT JOIN purchase_plans p ON s.plan_id = p.id
          WHERE s.user_id = ? ORDER BY s.created_at DESC LIMIT 1`,

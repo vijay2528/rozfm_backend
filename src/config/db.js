@@ -30,6 +30,7 @@ async function ensureBannerColumns() {
       "ALTER TABLE `subscriptions` ADD COLUMN IF NOT EXISTS `assigned_by` VARCHAR(50) DEFAULT 'user'",
       "ALTER TABLE `subscriptions` ADD COLUMN IF NOT EXISTS `notes` VARCHAR(255) NULL",
       "ALTER TABLE `purchase_plans` ADD COLUMN IF NOT EXISTS `slug` VARCHAR(100) NULL",
+      "ALTER TABLE `purchase_plans` ADD COLUMN IF NOT EXISTS `badge_text` VARCHAR(100) NULL",
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `instagram_link` VARCHAR(512) NULL",
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `youtube_link` VARCHAR(512) NULL",
       "ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `facebook_link` VARCHAR(512) NULL",
