@@ -635,6 +635,7 @@ async function runMigrations() {
         \`user_id\` INT NOT NULL,
         \`episode_id\` INT NOT NULL,
         \`coins_spent\` INT DEFAULT 0,
+        \`unlock_type\` VARCHAR(50) DEFAULT 'coins',
         \`unlocked_at\` DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY \`user_episode_unlock_unique\` (\`user_id\`,\`episode_id\`),
         CONSTRAINT \`fk_unlocks_user\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE,

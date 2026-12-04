@@ -1262,6 +1262,79 @@
           }
         },
         {
+          "name": "Get Episode Ad Unlock History (Today)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/episodes/ad-unlock-history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "episodes",
+                "ad-unlock-history"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-04",
+                  "disabled": true,
+                  "description": "Optional YYYY-MM-DD date filter (defaults to today)"
+                }
+              ]
+            },
+            "description": "GET /api/v1/episodes/ad-unlock-history (aliases: /user/episode-unlock-history, /episodes/unlock-history)\nReturns today's ad-based episode unlock list and daily limit status (episode_limit, unlocked_by_ad, remaining_unlocks, max_limit_reached) for the authenticated user."
+          },
+          "response": [
+            {
+              "name": "200 OK - Today Ad Unlock Summary",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/episodes/ad-unlock-history",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "episodes",
+                    "ad-unlock-history"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Episode unlock history fetched successfully.\",\n  \"data\": {\n    \"user_id\": 767,\n    \"date\": \"2026-12-04\",\n    \"episode_limit\": 2,\n    \"unlocked_by_ad\": 1,\n    \"remaining_unlocks\": 1,\n    \"max_limit_reached\": false,\n    \"episodes\": [\n      {\n        \"id\": 3125,\n        \"user_id\": 767,\n        \"date\": \"2026-12-04\",\n        \"episode_id\": 9631,\n        \"coins_spent\": 0,\n        \"unlock_type\": \"ad\",\n        \"unlocked_by\": \"ad\",\n        \"unlocked_at\": \"2026-12-04T11:30:00.000Z\",\n        \"created_at\": \"2026-12-04T11:30:00.000Z\",\n        \"episode_title\": \"Episode 10\",\n        \"episode_number\": 10,\n        \"story_id\": 12,\n        \"story_title\": \"Sample Story\",\n        \"genre\": \"Fantasy\"\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "Calculate Episode Range Coins",
           "request": {
             "method": "POST",

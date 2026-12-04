@@ -3,6 +3,7 @@ const ApiResponse = require('../utils/apiResponse');
 const { toEpisodeFieldsArray } = require('../utils/storyPresenter');
 const PushNotificationService = require('../services/pushNotificationService');
 const PushNotificationSettings = require('../services/pushNotificationSettings');
+const AdUnlockHistoryService = require('../services/adUnlockHistoryService');
 
 class EpisodeController {
   /**
@@ -644,6 +645,31 @@ class EpisodeController {
       const coinCost = Number(episode.coins || 0);
       const coinsDeducted = isAdUnlock ? 0 : coinCost;
 
+      // Enforce daily ad-based episode unlock limit using user_episode_unlocks
+      let adUnlockLimit = 0;
+      let adUnlocksToday = 0;
+      let todayDate = null;
+      if (isAdUnlock) {
+        const dailySummary = await AdUnlockHistoryService.getUserDailySummary(userId);
+        adUnlockLimit = dailySummary.episode_limit;
+        adUnlocksToday = dailySummary.unlocked_by_ad;
+        todayDate = dailySummary.date;
+
+        if (dailySummary.max_limit_reached) {
+          return res.status(422).json({
+            success: false,
+            message: `Daily ad unlock limit reached (${adUnlocksToday}/${adUnlockLimit}). Please unlock with coins or try again tomorrow.`,
+            data: {
+              episode_limit: adUnlockLimit,
+              unlocked_by_ad: adUnlocksToday,
+              remaining_unlocks: 0,
+              max_limit_reached: true,
+              date: todayDate,
+            },
+          });
+        }
+      }
+
       // Only verify user wallet balance if unlocking with coins
       if (!isAdUnlock && coinsDeducted > 0) {
         const [userRows] = await pool.query('SELECT wallet_balance FROM users WHERE id = ? LIMIT 1', [userId]);
@@ -751,15 +777,44 @@ class EpisodeController {
       const msg = isAdUnlock
         ? 'Episode unlocked successfully via Ad.'
         : 'Episode unlocked successfully.';
+      const updatedAdCount = isAdUnlock ? adUnlocksToday + 1 : 0;
       return ApiResponse.success(res, {
         episode: result,
         is_unlocked: true,
         unlock_type: isAdUnlock ? 'ad' : 'coins',
         coins_spent: coinsDeducted,
+        ...(isAdUnlock ? {
+          date: todayDate,
+          episode_limit: adUnlockLimit,
+          unlocked_by_ad: updatedAdCount,
+          remaining_unlocks: adUnlockLimit > 0 ? Math.max(0, adUnlockLimit - updatedAdCount) : null,
+          max_limit_reached: adUnlockLimit > 0 ? updatedAdCount >= adUnlockLimit : false,
+        } : {}),
       }, msg);
     } catch (error) {
       console.error('Unlock Episode Error:', error);
       return ApiResponse.error(res, 'Failed to unlock episode.', 500);
+    }
+  }
+
+  /**
+   * GET /api/v1/episodes/ad-unlock-history
+   * GET /api/v1/user/episode-unlock-history
+   * Returns today's (or specified date's) ad-based episode unlock history and daily limit status for the user.
+   */
+  static async adUnlockHistory(req, res) {
+    try {
+      const userId = req.user.id;
+      const targetDate = req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date).trim())
+        ? String(req.query.date).trim()
+        : null;
+
+      const summary = await AdUnlockHistoryService.getUserDailySummary(userId, targetDate);
+
+      return ApiResponse.success(res, summary, 'Episode unlock history fetched successfully.');
+    } catch (error) {
+      console.error('Ad Unlock History Error:', error);
+      return ApiResponse.error(res, 'Failed to fetch episode unlock history.', 500);
     }
   }
 

@@ -30,6 +30,7 @@ class SettingsController {
         guest_mode_access: settingsMap.guest_mode_access === undefined ? true : (settingsMap.guest_mode_access === 'true' || settingsMap.guest_mode_access === true),
         coins_per_ad: settingsMap.coins_per_ad !== undefined ? parseFloat(settingsMap.coins_per_ad) : 1,
         max_ads_per_day: settingsMap.max_ads_per_day !== undefined ? parseInt(settingsMap.max_ads_per_day, 10) : 10,
+        ad_unlock_episode_limit: settingsMap.ad_unlock_episode_limit !== undefined ? parseInt(settingsMap.ad_unlock_episode_limit, 10) : 0,
       };
 
       return ApiResponse.success(res, { general_settings: generalSettings }, 'General settings fetched successfully.');
@@ -67,6 +68,10 @@ class SettingsController {
       if (body.maintenance_mode !== undefined) settingsToUpdate.maintenance_mode = String(Boolean(body.maintenance_mode));
       if (body.allow_new_signups !== undefined) settingsToUpdate.allow_new_signups = String(Boolean(body.allow_new_signups));
       if (body.guest_mode_access !== undefined) settingsToUpdate.guest_mode_access = String(Boolean(body.guest_mode_access));
+      if (body.ad_unlock_episode_limit !== undefined) {
+        const parsedLimit = Math.max(0, parseInt(body.ad_unlock_episode_limit, 10) || 0);
+        settingsToUpdate.ad_unlock_episode_limit = String(parsedLimit);
+      }
 
       for (const [k, v] of Object.entries(body)) {
         if (typeof v !== 'object' && !['platform_name', 'app_name', 'support_email', 'default_language', 'app_version', 'platform_tagline', 'social_instagram', 'social_twitter', 'social_x', 'maintenance_mode', 'allow_new_signups', 'guest_mode_access', 'social_links'].includes(k)) {

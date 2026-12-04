@@ -75,6 +75,7 @@ router.get('/users/:id', AdminUserController.show);
 router.get('/users/:id/overview', AdminUserController.getOverview);
 router.get('/users/:id/wallet-transactions', AdminUserController.getWalletTransactions);
 router.get('/users/:id/listening-history', AdminUserController.getListeningHistory);
+router.get('/users/:id/unlock-episode-history', AdminUserController.getUnlockEpisodeHistory);
 router.get('/users/:id/premium-status', AdminUserController.getPremiumStatus);
 router.get('/users/:id/devices', AdminUserController.getDevices);
 router.get('/users/:id/reports', AdminUserController.getReports);

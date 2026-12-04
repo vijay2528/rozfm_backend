@@ -395,6 +395,47 @@
           }
         },
         {
+          "name": "Section 3b: Ad Unlock Episode History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/1/unlock-episode-history?page=1&limit=10",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "1",
+                "unlock-episode-history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-04",
+                  "disabled": true,
+                  "description": "Optional YYYY-MM-DD filter"
+                }
+              ]
+            },
+            "description": "Fetch User Ad Unlock Episode History tab data from user_episode_unlocks (paginated history + today's episode_limit, unlocked_by_ad, remaining_unlocks, max_limit_reached summary)."
+          }
+        },
+        {
           "name": "Section 4: Premium Status",
           "request": {
             "method": "GET",

@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const { pool } = require('../../config/db');
 const ApiResponse = require('../../utils/apiResponse');
 const SubscriptionService = require('../../services/subscriptionService');
+const AdUnlockHistoryService = require('../../services/adUnlockHistoryService');
 
 function formatWatchTime(seconds) {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
@@ -555,6 +556,29 @@ class UserController {
     } catch (error) {
       console.error('User Listening History Section Error:', error);
       return ApiResponse.error(res, 'Failed to fetch listening history.', 500);
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/users/:id/unlock-episode-history
+   * Section API: Daily Ad-Unlock Episode History Tab
+   */
+  static async getUnlockEpisodeHistory(req, res) {
+    try {
+      const userId = req.params.id;
+
+      const [userRows] = await pool.query('SELECT id FROM users WHERE id = ? LIMIT 1', [userId]);
+      if (userRows.length === 0) {
+        return ApiResponse.error(res, 'User not found.', 404);
+      }
+
+      const { page = 1, limit = 10, date = null } = req.query;
+      const result = await AdUnlockHistoryService.getAdminUserHistory(userId, { page, limit, date });
+
+      return ApiResponse.success(res, result);
+    } catch (error) {
+      console.error('User Unlock Episode History Section Error:', error);
+      return ApiResponse.error(res, 'Failed to fetch unlock episode history.', 500);
     }
   }
 

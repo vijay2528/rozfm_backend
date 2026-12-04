@@ -46,6 +46,7 @@ class ConfigController {
         },
         coin_conversion_rate: Number(settingsMap.coin_conversion_rate || 10),
         currency_symbol: settingsMap.currency_symbol || '₹',
+        ad_unlock_episode_limit: Number(settingsMap.ad_unlock_episode_limit || 0),
         privacy_policy_url: sanitizePolicyUrl(settingsMap.privacy_policy_url, '/privacy-policy'),
         refund_policy_url: sanitizePolicyUrl(settingsMap.refund_policy_url, '/refund-policy'),
         terms_and_condition_url: sanitizePolicyUrl(settingsMap.terms_and_condition_url || settingsMap.terms_and_conditions_url, '/terms-and-condition'),

@@ -131,6 +131,8 @@ router.get('/stories/:storyId/episodes/:episodeId/comments', authMiddleware.opti
 router.get('/episodes/comments', authMiddleware.optional, EpisodeCommentController.index);
 router.get('/episodes/:episodeId/comments/:commentId/replies', EpisodeCommentController.replies);
 
+router.get('/episodes/ad-unlock-history', authMiddleware, EpisodeController.adUnlockHistory);
+router.get('/episodes/unlock-history', authMiddleware, EpisodeController.adUnlockHistory);
 router.get('/episodes/:id', authMiddleware.optional, EpisodeController.show);
 
 // User Profile Details (Public / Optional Auth)
@@ -188,6 +190,8 @@ router.post('/ads/watch-ad', AdRewardController.watch);
 router.post('/ad-reward-settings/watch', AdRewardController.watch);
 router.post('/admin/ad-reward-settings/watch', AdRewardController.watch);
 router.get('/ads/history', AdRewardController.history);
+router.get('/user/episode-unlock-history', EpisodeController.adUnlockHistory);
+router.get('/user/ad-unlock-history', EpisodeController.adUnlockHistory);
 
 
 // Notifications API
