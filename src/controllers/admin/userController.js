@@ -3,6 +3,55 @@ const { pool } = require('../../config/db');
 const ApiResponse = require('../../utils/apiResponse');
 const SubscriptionService = require('../../services/subscriptionService');
 
+function formatWatchTime(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m ${secs}s`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+}
+
+async function fetchUserListeningHistory(userId, limit = null) {
+  const limitSql = limit ? ' LIMIT ?' : '';
+  const params = limit ? [userId, limit] : [userId];
+  const [rows] = await pool.query(
+    `SELECT wh.id, wh.story_id, wh.episode_id,
+            s.title, s.title as story_title,
+            e.title as episode_title,
+            COALESCE(e.episode_number, e.position) as episode_number,
+            c.category_name as genre,
+            wh.progress_seconds,
+            COALESCE(wh.total_seconds_listened, 0) as total_seconds_listened,
+            GREATEST(COALESCE(wh.total_seconds_listened, 0), COALESCE(wh.progress_seconds, 0)) as watched_seconds,
+            COALESCE(NULLIF(wh.total_duration_seconds, 0), e.duration_seconds, 0) as total_duration_seconds,
+            wh.completed,
+            COALESCE(wh.last_watched_at, wh.updated_at) as last_played
+     FROM watch_histories wh
+     LEFT JOIN stories s ON wh.story_id = s.id
+     LEFT JOIN episodes e ON wh.episode_id = e.id
+     LEFT JOIN categories c ON s.category_id = c.id
+     WHERE wh.user_id = ?
+     ORDER BY COALESCE(wh.last_watched_at, wh.updated_at) DESC, wh.id DESC${limitSql}`,
+    params
+  );
+
+  return rows.map((row) => {
+    const watchedSeconds = Math.max(0, Number(row.watched_seconds || 0));
+    const episodeName = row.episode_title
+      || (row.episode_number ? `Episode ${row.episode_number}` : 'N/A');
+    return {
+      ...row,
+      episode_name: episodeName,
+      episode_title: episodeName,
+      watched_seconds: watchedSeconds,
+      watch_time: formatWatchTime(watchedSeconds),
+      episodes_played: 1,
+    };
+  });
+}
+
 class UserController {
   /**
    * GET /api/v1/admin/users
@@ -319,17 +368,7 @@ class UserController {
       );
 
       // 3. Listening History
-      const [listeningHistory] = await pool.query(
-        `SELECT wh.id, s.title, c.category_name as genre, wh.progress_seconds, wh.completed,
-                wh.updated_at as last_played, COUNT(wh.episode_id) as episodes_played
-         FROM watch_histories wh
-         LEFT JOIN stories s ON wh.story_id = s.id
-         LEFT JOIN categories c ON s.category_id = c.id
-         WHERE wh.user_id = ?
-         GROUP BY wh.story_id, wh.id, s.title, c.category_name, wh.progress_seconds, wh.completed, wh.updated_at
-         ORDER BY wh.updated_at DESC LIMIT 20`,
-        [userId]
-      );
+      const listeningHistory = await fetchUserListeningHistory(userId, 20);
 
       // 4. Premium Status
       const [subscriptions] = await pool.query(
@@ -485,17 +524,7 @@ class UserController {
         return ApiResponse.error(res, 'User not found.', 404);
       }
 
-      const [history] = await pool.query(
-        `SELECT wh.id, s.title, c.category_name as genre, wh.progress_seconds, wh.completed,
-                wh.updated_at as last_played, COUNT(wh.episode_id) as episodes_played
-         FROM watch_histories wh
-         LEFT JOIN stories s ON wh.story_id = s.id
-         LEFT JOIN categories c ON s.category_id = c.id
-         WHERE wh.user_id = ?
-         GROUP BY wh.story_id, wh.id, s.title, c.category_name, wh.progress_seconds, wh.completed, wh.updated_at
-         ORDER BY wh.updated_at DESC`,
-        [userId]
-      );
+      const history = await fetchUserListeningHistory(userId);
 
       return ApiResponse.success(res, history);
     } catch (error) {
