@@ -13,9 +13,10 @@ function formatWatchTime(seconds) {
   return `${secs}s`;
 }
 
-async function fetchUserListeningHistory(userId, limit = null) {
-  const limitSql = limit ? ' LIMIT ?' : '';
-  const params = limit ? [userId, limit] : [userId];
+async function fetchUserListeningHistory(userId, options = {}) {
+  const { limit = null, offset = 0 } = typeof options === 'number' ? { limit: options } : (options || {});
+  const limitSql = limit ? ' LIMIT ? OFFSET ?' : '';
+  const params = limit ? [userId, limit, offset] : [userId];
   const [rows] = await pool.query(
     `SELECT wh.id, wh.story_id, wh.episode_id,
             s.title, s.title as story_title,
@@ -522,6 +523,30 @@ class UserController {
       const [userRows] = await pool.query('SELECT id FROM users WHERE id = ? LIMIT 1', [userId]);
       if (userRows.length === 0) {
         return ApiResponse.error(res, 'User not found.', 404);
+      }
+
+      const hasPagination = req.query.page !== undefined || req.query.limit !== undefined;
+      if (hasPagination) {
+        const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+        const offset = (pageNum - 1) * limitNum;
+
+        const [[{ total }]] = await pool.query(
+          'SELECT COUNT(*) as total FROM watch_histories WHERE user_id = ?',
+          [userId]
+        );
+        const totalItems = Number(total || 0);
+        const history = await fetchUserListeningHistory(userId, { limit: limitNum, offset });
+
+        return ApiResponse.success(res, {
+          history,
+          pagination: {
+            total: totalItems,
+            page: pageNum,
+            limit: limitNum,
+            total_pages: Math.max(1, Math.ceil(totalItems / limitNum)),
+          },
+        });
       }
 
       const history = await fetchUserListeningHistory(userId);
