@@ -645,7 +645,7 @@ class EpisodeController {
       const coinCost = Number(episode.coins || 0);
       const coinsDeducted = isAdUnlock ? 0 : coinCost;
 
-      // Enforce daily ad-based episode unlock limit using user_episode_unlocks
+      // Enforce ad-based episode unlock limit (resets 24 hours after user reaches episode_limit)
       let adUnlockLimit = 0;
       let adUnlocksToday = 0;
       let todayDate = null;
@@ -658,12 +658,15 @@ class EpisodeController {
         if (dailySummary.max_limit_reached) {
           return res.status(422).json({
             success: false,
-            message: `Daily ad unlock limit reached (${adUnlocksToday}/${adUnlockLimit}). Please unlock with coins or try again tomorrow.`,
+            message: `Ad unlock limit reached (${adUnlocksToday}/${adUnlockLimit}). Limit resets 24 hours after reaching the limit. Please unlock with coins or try again later.`,
             data: {
               episode_limit: adUnlockLimit,
               unlocked_by_ad: adUnlocksToday,
               remaining_unlocks: 0,
               max_limit_reached: true,
+              limit_reached_at: dailySummary.limit_reached_at,
+              reset_at: dailySummary.reset_at,
+              remaining_reset_seconds: dailySummary.remaining_reset_seconds,
               date: todayDate,
             },
           });
@@ -777,18 +780,23 @@ class EpisodeController {
       const msg = isAdUnlock
         ? 'Episode unlocked successfully via Ad.'
         : 'Episode unlocked successfully.';
-      const updatedAdCount = isAdUnlock ? adUnlocksToday + 1 : 0;
+      const updatedSummary = isAdUnlock
+        ? await AdUnlockHistoryService.getUserDailySummary(userId)
+        : null;
       return ApiResponse.success(res, {
         episode: result,
         is_unlocked: true,
         unlock_type: isAdUnlock ? 'ad' : 'coins',
         coins_spent: coinsDeducted,
-        ...(isAdUnlock ? {
-          date: todayDate,
-          episode_limit: adUnlockLimit,
-          unlocked_by_ad: updatedAdCount,
-          remaining_unlocks: adUnlockLimit > 0 ? Math.max(0, adUnlockLimit - updatedAdCount) : null,
-          max_limit_reached: adUnlockLimit > 0 ? updatedAdCount >= adUnlockLimit : false,
+        ...(isAdUnlock && updatedSummary ? {
+          date: updatedSummary.date,
+          episode_limit: updatedSummary.episode_limit,
+          unlocked_by_ad: updatedSummary.unlocked_by_ad,
+          remaining_unlocks: updatedSummary.remaining_unlocks,
+          max_limit_reached: updatedSummary.max_limit_reached,
+          limit_reached_at: updatedSummary.limit_reached_at,
+          reset_at: updatedSummary.reset_at,
+          remaining_reset_seconds: updatedSummary.remaining_reset_seconds,
         } : {}),
       }, msg);
     } catch (error) {
